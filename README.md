@@ -20,7 +20,7 @@ There is no SSH server, no cloud-init and no password. Access is through SSM.
 ## The stage 1 image
 
 `config0/ec2-boot-image-ubuntu:latest-stage1` (and `<commit>-stage1`, `26.04-stage1`) is a small memory OS built from
-this image by the recipe in [ec2-install-boot](https://github.com/gear2000/ec2-install-boot): the same
+this image by the recipe in [ec2-install-boot](https://github.com/config0/ec2-install-boot): the same
 kernel, systemd, networkd, resolved, timesyncd and the small part of the ec2-install-boot CLI. It has no
 SSM agent, no sudo and no install code. It is an image `FROM scratch` with three files: `stage1-vmlinuz`,
 `stage1-initrd.img` and `stage1.sha256`.
@@ -37,7 +37,7 @@ stage 1 loads the kernel and initrd of `/boot` on disk 1 instead, with:
 root=LABEL=TARGET_ROOT ro console=ttyS0 selinux=0
 ```
 
-To add your own packages or units on top of this image, follow [Own images](https://github.com/gear2000/ec2-install-boot/blob/main/docs/own-images.md) in ec2-install-boot.
+To add your own packages or units on top of this image, follow [Own images](https://github.com/config0/ec2-install-boot/blob/main/docs/own-images.md) in ec2-install-boot.
 
 ## Scripts of stage 2
 

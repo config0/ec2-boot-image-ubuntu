@@ -5,7 +5,7 @@ ADD https://s3.amazonaws.com/ec2-downloads-windows/SSMAgent/latest/debian_amd64/
 
 FROM ubuntu:26.04
 ENV DEBIAN_FRONTEND=noninteractive
-LABEL org.opencontainers.image.source=https://github.com/gear2000/ec2-boot-image-ubuntu
+LABEL org.opencontainers.image.source=https://github.com/config0/ec2-boot-image-ubuntu
 RUN --mount=type=bind,from=ssm,target=/ssm \
     apt-get update \
  && apt-get install -y --no-install-recommends \
