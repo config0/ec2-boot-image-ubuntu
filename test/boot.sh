@@ -3,16 +3,12 @@
 # does it on an EC2 instance. Then checks the serial log. It boots three times: the image as it is,
 # then with two scripts for stage 2, then with a first script that fails.
 set -eu
-cmdline='root=LABEL=TARGET_ROOT ro console=ttyS0 selinux=0'
 scripts=/os/etc/ec2-install-boot/stage2.d
 fail=0
 
 # cp fails unless exactly one kernel and one initrd match.
 cp /os/boot/vmlinuz* /vmlinuz
 cp /os/boot/initr* /initrd
-echo 'LABEL=TARGET_ROOT / ext4 defaults 0 1' > /os/etc/fstab
-# With a filesystem labelled PERSISTENT on another disk, the installer adds this.
-echo 'LABEL=PERSISTENT /data ext4 defaults,nofail 0 2' >> /os/etc/fstab
 mkdir -p /os/data
 truncate -s 64M /data.raw
 mkfs.ext4 -q -L PERSISTENT -O ^orphan_file,^metadata_csum_seed /data.raw
@@ -20,11 +16,15 @@ mkfs.ext4 -q -L PERSISTENT -O ^orphan_file,^metadata_csum_seed /data.raw
 cp /test/probe.service /os/etc/systemd/system/
 ln -s ../probe.service /os/etc/systemd/system/multi-user.target.wants/
 
-boot() {  # boot <log>: put /os on a new disk and boot it until the probe is done
+boot() {  # boot <log> <root-label>: put /os on a new disk and boot it until the probe is done
   log=$1
+  label=$2
+  cmdline="root=LABEL=$label ro console=ttyS0 selinux=0"
+  echo "LABEL=$label / ext4 defaults 0 1" > /os/etc/fstab
+  echo 'LABEL=PERSISTENT /data ext4 defaults,nofail 0 2' >> /os/etc/fstab
   rm -f /disk.raw
   truncate -s 2G /disk.raw
-  mkfs.ext4 -q -L TARGET_ROOT -d /os /disk.raw
+  mkfs.ext4 -q -L "$label" -d /os /disk.raw
   qemu-system-x86_64 -enable-kvm -cpu host -m 2048 -display none -no-reboot -serial "file:$log" \
     -kernel /vmlinuz -initrd /initrd -append "$cmdline" \
     -drive file=/disk.raw,if=none,id=d0,format=raw -device nvme,drive=d0,serial=disk0 \
@@ -38,6 +38,7 @@ boot() {  # boot <log>: put /os on a new disk and boot it until the probe is don
   done
   kill "$qemu" || true
   wait "$qemu" || true
+  check "kernel command line for $label" "Command line: $cmdline"
   if grep -q 'Kernel panic' "$log"; then echo "FAIL: kernel panic"; fail=1; fi
 }
 check() {  # check <name> <pattern>
@@ -47,8 +48,7 @@ refuse() {  # refuse <name> <pattern>: the log does not have it
   if grep -Eq -- "$2" "$log"; then echo "FAIL: $1"; fail=1; else echo "PASS: $1"; fi
 }
 
-boot /serial.log
-check "kernel command line" "Command line: $cmdline"
+boot /serial.log DISK1
 check "multi-user.target" 'Reached target .*Multi-User System'
 check "DHCP address" 'DHCPv4 address [0-9.]+'
 check "DNS" 'PROBE dns ok'
@@ -81,7 +81,7 @@ echo 'echo "SCRIPT without the right to run"' > "$scripts/5-no-x.sh"
 slow=/os/etc/systemd/system/systemd-fsck@.service.d
 mkdir $slow
 printf '[Service]\nExecStartPre=/bin/sleep 10\n' > $slow/slow.conf
-boot /scripts.log
+boot /scripts.log DISK2
 rm -r $slow
 check "scripts: the first runs as root" 'SCRIPT first, uid 0'
 check "scripts: the network is online before the first runs" 'SCRIPT first, default route by [a-z]'
@@ -95,7 +95,7 @@ cat > "$scripts/10-first.sh" << 'END'
 echo "SCRIPT first, fails"
 exit 3
 END
-boot /failing.log
+boot /failing.log DISK2
 check "failing script: the journal has its output" 'SCRIPT first, fails'
 check "failing script: the journal has its name and status" 'stage2.d/10-first.sh ended with status 3'
 refuse "failing script: the second does not run" 'running .*9-second.sh'
