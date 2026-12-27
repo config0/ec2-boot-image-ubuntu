@@ -4,7 +4,7 @@ vars:
   NAME: ec2-boot-image-ubuntu
   IMAGE: docker.io/config0/{{.NAME}}
   # Stage 1 is made from the built image by the recipe in ec2-install-boot, at this ref.
-  EC2_INSTALL_BOOT: https://github.com/config0/ec2-install-boot.git#7f07dac053dc04d5f7a9bcefc45b419e727d0800
+  EC2_INSTALL_BOOT: https://github.com/config0/ec2-install-boot.git#12df0953aea61caa021387fd81f928b88b546cae
 
 tasks:
   build:
