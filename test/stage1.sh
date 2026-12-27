@@ -8,11 +8,12 @@ version=$(ls /os/lib/modules)
 (cd /stage1 && sha256sum -c stage1.sha256)
 ls -l /stage1
 files=$(zstd -dc /stage1/stage1-initrd.img | cpio -t --quiet)
+cmdline='console=ttyS0 kho=off selinux=0 systemd.journald.forward_to_console=1 systemd.tty.term.console=dumb rd.systemd.unit=multi-user.target eib.disk=1 systemd.setenv=AWS_EC2_METADATA_SERVICE_ENDPOINT=http://10.0.2.2:9'
 
 # Nothing listens on port 9 of the host, so the metadata service cannot be reached.
 qemu-system-x86_64 -enable-kvm -cpu host -m 2048 -display none -no-reboot -serial "file:$log" \
   -kernel /stage1/stage1-vmlinuz -initrd /stage1/stage1-initrd.img \
-  -append "console=ttyS0 kho=off selinux=0 systemd.journald.forward_to_console=1 systemd.setenv=AWS_EC2_METADATA_SERVICE_ENDPOINT=http://10.0.2.2:9" \
+  -append "$cmdline" \
   -netdev user,id=n0 -device virtio-net-pci,netdev=n0 &
 qemu=$!
 for _ in $(seq 180); do
@@ -35,6 +36,7 @@ check "ec2-install-boot runs, cannot reach the metadata service, and tries again
 for f in usr/bin/amazon-ssm-agent usr/bin/sudo etc/systemd/system/stage2-scripts.service; do
   if echo "$files" | grep -qx "$f"; then echo "FAIL: stage 1 has /$f"; fail=1; else echo "PASS: stage 1 has no /$f"; fi
 done
+if echo "$files" | grep -qx 'etc/initrd-release'; then echo "PASS: stage 1 has /etc/initrd-release"; else echo "FAIL: stage 1 has no /etc/initrd-release"; fail=1; fi
 # On EC2 stage 1 needs the ena module for the network and a CA bundle for TLS to S3. QEMU proves neither.
 if echo "$files" | grep -q '/ena\.ko'; then echo "PASS: stage 1 has the ena module"; else echo "FAIL: stage 1 has no ena module"; fail=1; fi
 if echo "$files" | grep -qx 'etc/ssl/certs/ca-certificates\.crt'; then echo "PASS: stage 1 has the CA bundle /etc/ssl/certs/ca-certificates.crt"; else echo "FAIL: stage 1 has no CA bundle /etc/ssl/certs/ca-certificates.crt"; fail=1; fi
