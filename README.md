@@ -34,6 +34,8 @@ corresponding ext4 volume labelled `DISK1` or `DISK2` and writes that label to `
 GRUB starts the selected stage 1 with `eib.disk=1` or `eib.disk=2`. Stage 1 reads the boot request from S3
 without loading OS definitions. If the operator sets `hold`, stage 1 clears the GRUB selection and reboots
 into the memory OS for repair. If S3 selects the other installed OS, stage 1 selects it in GRUB and reboots.
+Before starting an OS, stage 1 verifies the S3 assignment and checks the selected disk's owner record on disk 0
+against the EC2 instance ID and role ID. If membership is missing or conflicting, stage 1 returns to the memory OS.
 
 By default, stage 1 switches root to its own OS and keeps the running kernel. Build both stages from the
 same image so the kernel and its modules match. With `TRANSITION=kexec`, stage 1 loads the kernel and
