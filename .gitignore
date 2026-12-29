@@ -1,0 +1,4 @@
+# The kit generates local copies from .shared-llm/this_repo.
+.shared-llm/public
+.claude/
+.pi-skills/
